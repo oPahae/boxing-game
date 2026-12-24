@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+@media (max-height: 500px) {
+  :root { font-size: 11px; }
+}

@@ -3,6 +3,7 @@ import Game from './game.jsx'
 import { loadSettings, saveSettings } from './constants.jsx'
 import { authenticate, restoreSession, logout, getToken } from './api.jsx'
 import { NetClient } from './network.jsx'
+import { VoiceChat, VoiceControls } from './voice.jsx'
 import {
   MainMenu,
   Hud,
@@ -32,6 +33,14 @@ export default function App() {
   const hudRef = useRef({})
   const netRef = useRef(null)
   const afterAuth = useRef(null)
+  const voiceRef = useRef(null)
+  const [voice, setVoice] = useState(null)
+
+  const stopVoice = () => {
+    if (voiceRef.current) voiceRef.current.close()
+    voiceRef.current = null
+    setVoice(null)
+  }
 
   useEffect(() => {
     let alive = true
@@ -55,6 +64,7 @@ export default function App() {
   }
 
   const closeNet = () => {
+    stopVoice()
     if (netRef.current) {
       netRef.current.send({ t: 'leave' })
       netRef.current.close()
@@ -68,10 +78,14 @@ export default function App() {
     else if (m.t === 'start') {
       setPanel(null)
       setOnline((o) => ({ ...o, phase: 'ready', opponent: m.opponent, side: m.side, error: '' }))
+      if (!voiceRef.current) voiceRef.current = new VoiceChat(netRef.current, m.side, setVoice)
+    } else if (m.t === 'v') {
+      if (voiceRef.current) voiceRef.current.handle(m)
     } else if (m.t === 'go') {
       if (engine) engine.onlineGo()
       setOnline((o) => ({ ...o, phase: 'playing' }))
     } else if (m.t === 'left') {
+      stopVoice()
       if (engine && engine.online && (engine.mode === 'playing' || engine.mode === 'ended') && !engine.reported) {
         engine.opponentLeft()
         setOnline((o) => ({ ...o, phase: 'playing' }))
@@ -90,6 +104,7 @@ export default function App() {
       message: handleNetMessage,
       close: () => {
         netRef.current = null
+        stopVoice()
         if (engineRef.current && engineRef.current.online) engineRef.current.toMenu()
         setOnlineGame(false)
         setScreen('menu')
@@ -192,6 +207,12 @@ export default function App() {
   const showReady = online.phase === 'ready' && !panel
   const showWait = onlineGame && (online.phase === 'waitgo' || online.phase === 'rematch')
 
+  const fighting = screen === 'playing' && !panel && !showWait
+
+  useEffect(() => {
+    if (window.IronRingHost) window.IronRingHost.postMessage(fighting ? 'fight' : 'menu')
+  }, [fighting])
+
   return (
     <div className="relative h-screen w-screen select-none overflow-hidden bg-black font-sans text-white">
       <Game engineRef={engineRef} hudRef={hudRef} settings={settings} onPause={onPause} onEnd={onEnd} />
@@ -232,6 +253,7 @@ export default function App() {
           busy={busy}
         />
       )}
+      {voice && <VoiceControls voice={voice} chat={voiceRef} />}
       {panel === 'online' && (
         <OnlinePanel
           online={online}

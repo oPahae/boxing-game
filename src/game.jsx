@@ -124,6 +124,8 @@ export class GameEngine {
     this.onVisibility = () => {
       if (document.hidden && this.mode === 'playing' && !this.menuOpen) this.pause()
     }
+    this.inApp = navigator.userAgent.includes('IronRingApp')
+    if (this.inApp) this.bindApp()
     window.addEventListener('resize', this.onResize)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
@@ -134,6 +136,45 @@ export class GameEngine {
     document.addEventListener('pointerlockerror', this.onLockError)
     document.addEventListener('visibilitychange', this.onVisibility)
     this.resize()
+  }
+
+  bindApp() {
+    const active = () => this.mode === 'playing' && !this.menuOpen
+    window.ironRing = {
+      move: (x, z) => {
+        if (!active()) return
+        Object.assign(this.keys, { q: x < -0.35, d: x > 0.35, z: z > 0.35, s: z < -0.35 })
+      },
+      guard: (on) => { if (active()) this.keys.Shift = on },
+      run: (on) => { if (active()) this.keys[' '] = on },
+      punch: (side) => { if (active() && !this.frozen) this.player.tryPunch(side) },
+      pause: () => this.pause()
+    }
+    let id = null
+    let x = 0
+    let y = 0
+    this.canvas.style.touchAction = 'none'
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (id !== null) return
+      id = e.pointerId
+      x = e.clientX
+      y = e.clientY
+      this.canvas.setPointerCapture(id)
+    })
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const dx = e.clientX - x
+      const dy = e.clientY - y
+      x = e.clientX
+      y = e.clientY
+      if (!active() || this.player.ko) return
+      const s = 0.006 * this.settings.sensitivity
+      this.player.yaw -= dx * s
+      this.player.pitch = clamp(this.player.pitch - dy * s, -1.2, 1.2)
+    })
+    const end = (e) => { if (e.pointerId === id) id = null }
+    this.canvas.addEventListener('pointerup', end)
+    this.canvas.addEventListener('pointercancel', end)
   }
 
   applySettings(s) {
@@ -212,6 +253,7 @@ export class GameEngine {
   }
 
   lock() {
+    if (this.inApp) return
     try {
       const r = this.canvas.requestPointerLock()
       if (r && r.catch) r.catch(() => {})
@@ -459,6 +501,7 @@ export class GameEngine {
   }
 
   mouseDown(e) {
+    if (this.inApp) return
     if (this.mode !== 'playing' || this.menuOpen || this.frozen || document.pointerLockElement !== this.canvas) return
     if (e.button === 0) this.player.tryPunch('left')
     else if (e.button === 2) this.player.tryPunch('right')

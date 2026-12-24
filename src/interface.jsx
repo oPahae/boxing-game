@@ -116,7 +116,11 @@ export function Hud({ hudRef, visible, names }) {
 }
 
 function Overlay({ children }) {
-  return <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">{children}</div>
+  return (
+    <div className="absolute inset-0 flex overflow-y-auto bg-black/70 backdrop-blur-sm">
+      <div className="m-auto flex w-full justify-center">{children}</div>
+    </div>
+  )
 }
 
 export function PauseMenu({ onResume, onRestart, onSettings, onMenu, online }) {
@@ -267,6 +271,7 @@ export function ControlsPanel({ onBack }) {
     [['Shift'], 'Garde (maintenir)'],
     [['Espace'], 'Courir (maintenir)'],
     [['Souris'], 'Regarder et viser'],
+    [['V'], 'Couper / activer le micro (en ligne)'],
     [['Échap'], 'Pause']
   ]
   return (

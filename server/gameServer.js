@@ -8,7 +8,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url))
 const dataDir = path.join(dir, 'data')
 const dataFile = path.join(dataDir, 'users.json')
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const RELAY = new Set(['s', 'p', 'h', 'r'])
+const RELAY = new Set(['s', 'p', 'h', 'r', 'v'])
 
 function loadDb() {
   try {
@@ -61,7 +61,7 @@ export function createGameServer() {
   const db = loadDb()
   const rooms = new Map()
   const hits = new Map()
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 32768 })
 
   const limited = (req) => {
     const ip = req.socket.remoteAddress || 'x'
